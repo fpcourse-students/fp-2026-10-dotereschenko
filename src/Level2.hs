@@ -3,9 +3,9 @@ module Level2 where
 
 import Control.Applicative (liftA2)
 import Control.Monad (guard)
+import Data.Foldable (traverse_)
 import Data.List (genericLength)
 import Level1 (Point (..))
-import MetaUtils (todo)
 import MyIO
 
 
@@ -25,7 +25,9 @@ sugared readRow mark = do
   pure (offset + sum rest)
 
 desugared :: MonadFail m => m [Int] -> m () -> m Int
-desugared = todo "desugared"
+desugared readRow mark = readRow >>= \case
+  [x, y] -> mark >> readRow >>= \rest -> pure (x + y + sum rest)
+  _ -> fail "Expected exactly two integers"
 
 
 -- 2.2. Разные операции над компонентами Point.
@@ -35,10 +37,14 @@ desugared = todo "desugared"
 -- sumAndMult (Point 2 3) (Point 5 7) == Point 7 21
 
 isFirstComponent :: Point Bool
-isFirstComponent = todo "isFirstComponent"
+isFirstComponent = Point True False
 
 sumAndMult :: Num a => Point a -> Point a -> Point a
-sumAndMult = todo "sumAndMult"
+sumAndMult p q = do
+  first <- isFirstComponent
+  x <- p
+  y <- q
+  pure (if first then x + y else x * y)
 
 
 -- 2.3. Пифагоровы тройки.
@@ -48,12 +54,23 @@ sumAndMult = todo "sumAndMult"
 -- [(5, 4, 3), (10, 8, 6), (13, 12, 5), (15, 12, 9), (17, 15, 8)]
 
 edges1 :: [(Int, Int, Int)]
-edges1 = todo "edges1"
+edges1 = do
+  c <- [3 ..]
+  a <- [2 .. c - 1]
+  b <- [1 .. a - 1]
+  guard (c * c == a * a + b * b)
+  pure (c, a, b)
 
 -- Запишите тот же перебор через list comprehension.
 
 edges2 :: [(Int, Int, Int)]
-edges2 = todo "edges2"
+edges2 =
+  [ (c, a, b)
+  | c <- [3 ..]
+  , a <- [2 .. c - 1]
+  , b <- [1 .. a - 1]
+  , c * c == a * a + b * b
+  ]
 
 
 -- 2.4. Центр масс.
@@ -80,10 +97,24 @@ data Object = Object
   }
 
 massCenter :: [Object] -> Point3 Int
-massCenter = todo "massCenter"
+massCenter objects = fmap (fromInteger . (`div` totalMass)) weightedSum
+  where
+    totalMass = sum (map (toInteger . objMass) objects)
+    weightedSum = foldl' (liftA2 (+)) (pure 0) (map weighted objects)
+    weighted (Object mass coords) = fmap ((toInteger mass *) . toInteger) coords
 
 centerMain :: MyIO ()
-centerMain = todo "centerMain"
+centerMain = do
+  objects <- readObjects
+  traverse_ writeInt (massCenter objects)
+  where
+    readObjects = do
+      done <- isEof
+      if done then pure [] else do
+        mass <- readInt
+        coords <- Point3 <$> readInt <*> readInt <*> readInt
+        rest <- readObjects
+        pure (Object mass coords : rest)
 
 
 -- 2.5. Три броска кубика.
@@ -100,7 +131,13 @@ probability
 probability p outcomes = genericLength (filter p outcomes) / genericLength outcomes
 
 allEvenOutcomes :: Int -> [Int]
-allEvenOutcomes = todo "allEvenOutcomes"
+allEvenOutcomes n = do
+  a <- [1 .. n]
+  b <- [1 .. n]
+  c <- [1 .. n]
+  let total = a + b + c
+  guard (even total)
+  pure total
 
 probSolution :: Int -> Double
-probSolution = todo "probSolution"
+probSolution = probability (== 14) . allEvenOutcomes
